@@ -1,0 +1,20 @@
+syntax = "proto3";
+
+package gossip;
+
+option go_package = "Pinfildi_exercise_go/proto;proto";
+
+service Gossip {
+    rpc Push (Rumor) returns (Ack);
+    rpc Pull (PullRequest) returns (Rumor);
+    rpc PushPull (Rumor) returns(Rumor);
+}
+
+message Rumor {
+    string word = 1;
+    string sender = 2;
+}
+
+message PullRequest {}
+
+message Ack {}

@@ -1,0 +1,77 @@
+package main
+
+import (
+	"flag"
+	"fmt"
+	"os"
+	"strings"
+)
+
+type Config struct {
+	Addr     string
+	Peers    []string
+	N        int
+	T        int
+	Strategy string
+	Word     string
+	Timeout  int
+}
+
+func leggiConfig() Config {
+	addr := flag.String("addr", "localhost:50051", "Indirizzo su cui questo nodo ascolta")
+	peersStr := flag.String("peers", "", "Lista degli indirizzi dei peer separati da virgola")
+	n := flag.Int("n", 0, "Numero totale di nodi N nella rete")
+	t := flag.Int("t", 200, "Periodo T tra un round di gossip e il successivo (in ms)")
+	strategy := flag.String("strategy", "push", "Strategia anti-entropy: push, pull, push-pull")
+	word := flag.String("word", "", "Parola iniziale (vuota se il nodo non la conosce)")
+	timeout := flag.Int("timeout", 500, "Timeout di ogni chiamata RPC")
+
+	flag.Parse()
+
+	// Validazione della strategia scelta (in Go lo switch non richiede break)
+	switch *strategy {
+	case "push", "pull", "push-pull":
+		// strategia valida
+	default:
+		fmt.Fprintf(os.Stderr, "Errore: strategia %q non valida (usa push, pull o push-pull)\n", *strategy)
+		os.Exit(1)
+	}
+
+	var peers []string
+	if *peersStr != "" {
+		for _, p := range strings.Split(*peersStr, ",") {
+			p = strings.TrimSpace(p)
+			if p != "" && p != *addr {
+				peers = append(peers, p)
+			}
+		}
+	}
+
+	totalN := *n
+	if totalN <= 0 {
+		totalN = len(peers) + 1
+	}
+
+	return Config{
+		Addr:     *addr,
+		Peers:    peers,
+		N:        totalN,
+		T:        *t,
+		Strategy: *strategy,
+		Word:     *word,
+		Timeout:  *timeout,
+	}
+}
+
+func main() {
+	cfg := leggiConfig()
+
+	fmt.Println("=== Nodo Gossip configurato ===")
+	fmt.Printf("Indirizzo : %s\n", cfg.Addr)
+	fmt.Printf("Strategia : %s\n", cfg.Strategy)
+	fmt.Printf("N         : %d\n", cfg.N)
+	fmt.Printf("T (ms)    : %d\n", cfg.T)
+	fmt.Printf("Timeout   : %d ms\n", cfg.Timeout)
+	fmt.Printf("Parola    : %q\n", cfg.Word)
+	fmt.Printf("Altri peer: %v\n", cfg.Peers)
+}
