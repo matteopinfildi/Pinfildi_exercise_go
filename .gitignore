@@ -1,0 +1,7 @@
+# Binari compilati e file di test
+*.exe
+*.test
+*.out
+
+# Log temporanei
+*.log

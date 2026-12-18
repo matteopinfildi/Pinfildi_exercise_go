@@ -5,6 +5,13 @@ import (
 	"fmt"
 	"os"
 	"strings"
+
+	"log"
+	"net"
+
+	pb "Pinfildi_exercise_go/proto"
+
+	"google.golang.org/grpc"
 )
 
 type Config struct {
@@ -66,12 +73,22 @@ func leggiConfig() Config {
 func main() {
 	cfg := leggiConfig()
 
-	fmt.Println("=== Nodo Gossip configurato ===")
-	fmt.Printf("Indirizzo : %s\n", cfg.Addr)
-	fmt.Printf("Strategia : %s\n", cfg.Strategy)
-	fmt.Printf("N         : %d\n", cfg.N)
-	fmt.Printf("T (ms)    : %d\n", cfg.T)
-	fmt.Printf("Timeout   : %d ms\n", cfg.Timeout)
-	fmt.Printf("Parola    : %q\n", cfg.Word)
-	fmt.Printf("Altri peer: %v\n", cfg.Peers)
+	// Apriamo la porta TCP su cui ascolterà il server gRPC
+	lis, err := net.Listen("tcp", cfg.Addr)
+	if err != nil {
+		log.Fatalf("[%s] Impossibile ascoltare sulla porta: %v", cfg.Addr, err)
+	}
+
+	// Creiamo lo stato del nodo e registriamo il servizio Gossip sul server gRPC
+	nodo := NuovoNodo(cfg.Addr, cfg.Word)
+	grpcServer := grpc.NewServer()
+	pb.RegisterGossipServer(grpcServer, nodo)
+
+	fmt.Printf("[%s] Server gRPC in ascolto | strategia=%s | N=%d | T=%dms | peer=%v\n",
+		cfg.Addr, cfg.Strategy, cfg.N, cfg.T, cfg.Peers)
+
+	// Avviamo il server (rimane in ascolto finché non lo fermi con Ctrl+C)
+	if err := grpcServer.Serve(lis); err != nil {
+		log.Fatalf("[%s] Errore del server gRPC: %v", cfg.Addr, err)
+	}
 }
