@@ -22,6 +22,8 @@ type Config struct {
 	Strategy string
 	Word     string
 	Timeout  int
+	StartAt  int64
+	Metrics  bool
 }
 
 func leggiConfig() Config {
@@ -32,6 +34,8 @@ func leggiConfig() Config {
 	strategy := flag.String("strategy", "push", "Strategia anti-entropy: push, pull, push-pull")
 	word := flag.String("word", "", "Parola iniziale (vuota se il nodo non la conosce)")
 	timeout := flag.Int("timeout", 500, "Timeout di ogni chiamata RPC")
+	startAt := flag.Int64("start-at", 0, "Timestamp Unix in ms a cui iniziare il gossip (0 = subito)")
+	metrics := flag.Bool("metrics", false, "Stampa righe strutturate per raccogliere le metriche")
 
 	flag.Parse()
 
@@ -67,6 +71,8 @@ func leggiConfig() Config {
 		Strategy: *strategy,
 		Word:     *word,
 		Timeout:  *timeout,
+		StartAt:  *startAt,
+		Metrics:  *metrics,
 	}
 }
 
@@ -80,12 +86,14 @@ func main() {
 	}
 
 	// Creiamo lo stato del nodo e registriamo il servizio Gossip sul server gRPC
-	nodo := NuovoNodo(cfg.Addr, cfg.Word)
+	nodo := NuovoNodo(cfg.Addr, cfg.Word, cfg.Metrics)
 	grpcServer := grpc.NewServer()
 	pb.RegisterGossipServer(grpcServer, nodo)
 
 	fmt.Printf("[%s] Server gRPC in ascolto | strategia=%s | N=%d | T=%dms | peer=%v\n",
 		cfg.Addr, cfg.Strategy, cfg.N, cfg.T, cfg.Peers)
+
+	go nodo.avviaGossip(cfg)
 
 	// Avviamo il server (rimane in ascolto finché non lo fermi con Ctrl+C)
 	if err := grpcServer.Serve(lis); err != nil {
