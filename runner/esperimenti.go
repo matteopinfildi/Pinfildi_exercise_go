@@ -79,6 +79,9 @@ func eseguiRun(strategia string, n, portaBase int) (round50, round100 float64, r
 					mu.Unlock()
 				}
 			}
+			if err := sc.Err(); err != nil {
+				fmt.Fprintf(os.Stderr, "errore lettura stdout: %v\n", err)
+			}
 		}()
 	}
 
